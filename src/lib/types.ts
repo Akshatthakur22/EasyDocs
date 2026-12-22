@@ -31,6 +31,8 @@ export interface PositionedField {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  /** Text wrap width as a fraction of page width; unset keeps each line as written. */
+  maxWidth?: number;
   type?: FieldType;
   name?: string;
   pageScope?: PageScope;

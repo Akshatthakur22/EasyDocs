@@ -1,6 +1,6 @@
 import Docxtemplater from "docxtemplater";
 import PizZip from "pizzip";
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFImage } from "pdf-lib";
 import type { PositionedField, TemplateFormat } from "@/lib/types";
 import type { TemplateInspection } from "@/lib/types";
 import { ensurePdfCompatibleImage } from "@/lib/assets";
@@ -9,6 +9,70 @@ const SUPPORTED_NAME = /^[\p{L}_][\p{L}\p{N}_. -]*$/u;
 const TOKEN_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g;
 /** Image pixels are interpreted as CSS pixels at 96 px/in when creating printable PDFs. */
 export const IMAGE_TEMPLATE_DPI = 96;
+
+/** Line spacing for multi-line text, as a multiple of the font size. Matches the designer preview. */
+export const LINE_HEIGHT = 1.2;
+/** Canvas pixels per PDF point for non-Latin text images (288 dpi). */
+const TEXT_IMAGE_SCALE = 4;
+
+/** Splits text on line breaks, then wraps words greedily to maxWidth when one is set. */
+export function wrapLines(text: string, measure: (text: string) => number, maxWidth?: number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.replace(/\r\n?/g, "\n").split("\n")) {
+    if (!maxWidth) { lines.push(paragraph); continue; }
+    let line = "";
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && measure(candidate) > maxWidth) { lines.push(line); line = word; } else line = candidate;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+export function cssFontFamily(family: PositionedField["fontFamily"]): string {
+  if (family === "TimesRoman") return '"Times New Roman", Times, "Noto Sans Devanagari", serif';
+  if (family === "Courier") return '"Courier New", Courier, "Noto Sans Devanagari", monospace';
+  return 'Helvetica, Arial, "Noto Sans Devanagari", sans-serif';
+}
+
+/** Renders text with the browser's own shaping (Devanagari and other scripts) and returns a PNG sized in PDF points. */
+async function renderTextBlock(text: string, field: PositionedField, fontSize: number, maxWidth?: number) {
+  const scale = TEXT_IMAGE_SCALE;
+  const font = `${field.italic ? "italic " : ""}${field.bold ? 700 : 400} ${fontSize * scale}px ${cssFontFamily(field.fontFamily)}`;
+  await document.fonts.load(font, text);
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser cannot draw text for non-Latin scripts.");
+  context.font = font;
+  const lines = wrapLines(text, (value) => context.measureText(value).width / scale, maxWidth);
+  const metrics = context.measureText(lines.join(" ") || "M");
+  const ascent = metrics.fontBoundingBoxAscent;
+  const descent = metrics.fontBoundingBoxDescent;
+  const lineHeight = fontSize * LINE_HEIGHT * scale;
+  const widths = lines.map((line) => context.measureText(line).width);
+  canvas.width = Math.max(1, Math.ceil(Math.max(...widths)));
+  canvas.height = Math.max(1, Math.ceil(ascent + descent + (lines.length - 1) * lineHeight));
+  context.font = font; // resizing the canvas resets its state
+  context.fillStyle = field.color;
+  context.strokeStyle = field.color;
+  context.lineWidth = Math.max(0.5, fontSize * 0.04) * scale;
+  lines.forEach((line, index) => {
+    const x = field.align === "center" ? (canvas.width - widths[index]) / 2 : field.align === "right" ? canvas.width - widths[index] : 0;
+    const baseline = ascent + index * lineHeight;
+    context.fillText(line, x, baseline);
+    if (field.underline && line) {
+      const underlineY = baseline + Math.max(0.8, fontSize * 0.06) * scale;
+      context.beginPath();
+      context.moveTo(x, underlineY);
+      context.lineTo(x + widths[index], underlineY);
+      context.stroke();
+    }
+  });
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Could not render this text.");
+  return { png: new Uint8Array(await blob.arrayBuffer()), width: canvas.width / scale, height: canvas.height / scale };
+}
 
 export function imagePixelDimensionsToPdfPoints(width: number, height: number) {
   const pointsPerPixel = 72 / IMAGE_TEMPLATE_DPI;
@@ -116,6 +180,14 @@ export async function renderPositionedTemplate(
       return { x: crop.x + x, y: crop.y + crop.height - yFromTop };
     };
 
+    // Draws an image whose top-left corner is (left, top) in upright display coordinates.
+    const placeImage = (image: PDFImage, left: number, top: number, width: number, height: number) => {
+      const origin = rotation === 180 ? toPdfPoint(left + width, top + height)
+        : rotation === 270 ? toPdfPoint(left + width, top)
+          : toPdfPoint(left, top + height);
+      page.drawImage(image, { x: origin.x, y: origin.y, width, height, rotate: degrees(rotation) });
+    };
+
     // Filter fields according to pageScope ("all", "selected", or "current")
     const pageFields = fields.filter((field) => {
       const scope = field.pageScope ?? "current";
@@ -176,30 +248,17 @@ export async function renderPositionedTemplate(
           throw new Error(`The image for “${field.name || field.column || "Image"}” extends beyond the page. Move the field inward or reduce its dimensions.`);
         }
 
-        let imgOrigin: { x: number; y: number };
-        if (rotation === 0) {
-          imgOrigin = toPdfPoint(displayX, displayY + drawHeight);
-        } else if (rotation === 90) {
-          imgOrigin = toPdfPoint(displayX, displayY + drawHeight);
-        } else if (rotation === 180) {
-          imgOrigin = toPdfPoint(displayX + drawWidth, displayY + drawHeight);
-        } else {
-          imgOrigin = toPdfPoint(displayX + drawWidth, displayY);
-        }
-
-        page.drawImage(embeddedImage, {
-          x: imgOrigin.x,
-          y: imgOrigin.y,
-          width: drawWidth,
-          height: drawHeight,
-          rotate: degrees(rotation),
-        });
+        placeImage(embeddedImage, displayX, displayY, drawWidth, drawHeight);
         continue;
       }
 
       // Text field rendering
       const value = String(values[field.id] ?? "");
-      if (!value) continue;
+      if (!value.trim()) continue;
+      const fontSize = Math.max(4, field.size * displayWidth);
+      const lineHeight = fontSize * LINE_HEIGHT;
+      const maxWidth = field.maxWidth ? field.maxWidth * displayWidth : undefined;
+      const overflow = () => new Error(`The value for “${field.column}” extends beyond the page. Move the field inward, reduce its font size, or set a wrap width.`);
       const family = field.fontFamily ?? "Helvetica";
       const fontName = family === "TimesRoman"
         ? (field.bold ? (field.italic ? StandardFonts.TimesRomanBoldItalic : StandardFonts.TimesRomanBold) : (field.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman))
@@ -207,35 +266,37 @@ export async function renderPositionedTemplate(
           ? (field.bold ? (field.italic ? StandardFonts.CourierBoldOblique : StandardFonts.CourierBold) : (field.italic ? StandardFonts.CourierOblique : StandardFonts.Courier))
           : (field.bold ? (field.italic ? StandardFonts.HelveticaBoldOblique : StandardFonts.HelveticaBold) : (field.italic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica));
       const font = await pdf.embedFont(fontName);
-      if (/[\r\n]/.test(value)) throw new Error(`The value for “${field.column}” contains multiple lines. EasyDocs currently places one line per field.`);
-      const fontSize = Math.max(4, field.size * displayWidth);
-      let width: number;
-      let ascent: number;
-      try {
-        font.encodeText(value);
-        width = font.widthOfTextAtSize(value, fontSize);
-        ascent = font.heightAtSize(fontSize, { descender: false });
-      } catch {
-        throw new Error(`The value for “${field.column}” contains characters the built-in PDF fonts cannot render. Hindi and other scripts need font support that is not available yet; use supported Latin characters for this field.`);
+      let latin = true;
+      try { font.encodeText(value.replace(/[\r\n]/g, "")); } catch { latin = false; }
+
+      if (!latin) {
+        // Standard PDF fonts are Latin-only; other scripts are shaped by the browser and placed as a high-resolution image.
+        if (typeof document === "undefined") throw new Error(`The value for “${field.column}” uses characters outside the built-in PDF fonts. Hindi and other scripts are rendered in the browser only.`);
+        const block = await renderTextBlock(value, field, fontSize, maxWidth);
+        const left = field.align === "center" ? field.x * displayWidth - block.width / 2 : field.align === "right" ? field.x * displayWidth - block.width : field.x * displayWidth;
+        const top = field.y * displayHeight;
+        if (left < 0 || left + block.width > displayWidth || top < 0 || top + block.height > displayHeight) throw overflow();
+        placeImage(await pdf.embedPng(block.png), left, top, block.width, block.height);
+        continue;
       }
-      const { x: displayX, baselineFromTop } = getFieldPdfPosition(field, displayWidth, displayHeight, width, ascent);
-      if (displayX < 0 || displayX + width > displayWidth || field.y < 0 || field.y * displayHeight + fontSize > displayHeight) {
-        throw new Error(`The value for “${field.column}” extends beyond the page. Move the field inward or reduce its font size.`);
-      }
-      const origin = toPdfPoint(displayX, baselineFromTop);
+
+      const ascent = font.heightAtSize(fontSize, { descender: false });
+      const lines = wrapLines(value, (text) => font.widthOfTextAtSize(text, fontSize), maxWidth);
       const [r, g, b] = [1, 3, 5].map((offset) => parseInt(field.color.slice(offset, offset + 2), 16) / 255);
-      page.drawText(value, {
-        x: origin.x,
-        y: origin.y,
-        size: fontSize,
-        font,
-        color: rgb(r, g, b),
-        rotate: degrees(rotation),
+      if (field.y < 0 || field.y * displayHeight + (lines.length - 1) * lineHeight + fontSize > displayHeight) throw overflow();
+      lines.forEach((line, index) => {
+        const width = font.widthOfTextAtSize(line, fontSize);
+        const position = getFieldPdfPosition(field, displayWidth, displayHeight, width, ascent);
+        const displayX = position.x;
+        const baselineFromTop = position.baselineFromTop + index * lineHeight;
+        if (displayX < 0 || displayX + width > displayWidth) throw overflow();
+        const origin = toPdfPoint(displayX, baselineFromTop);
+        page.drawText(line, { x: origin.x, y: origin.y, size: fontSize, font, color: rgb(r, g, b), rotate: degrees(rotation) });
+        if (field.underline && line) {
+          const lineY = baselineFromTop + Math.max(0.8, fontSize * 0.06);
+          page.drawLine({ start: toPdfPoint(displayX, lineY), end: toPdfPoint(displayX + width, lineY), thickness: Math.max(0.5, fontSize * 0.04), color: rgb(r, g, b) });
+        }
       });
-      if (field.underline) {
-        const lineY = baselineFromTop + Math.max(0.8, fontSize * 0.06);
-        page.drawLine({ start: toPdfPoint(displayX, lineY), end: toPdfPoint(displayX + width, lineY), thickness: Math.max(0.5, fontSize * 0.04), color: rgb(r, g, b) });
-      }
     }
   }
   return new Blob([new Uint8Array(await pdf.save())], { type: "application/pdf" });

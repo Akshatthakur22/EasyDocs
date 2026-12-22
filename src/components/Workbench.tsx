@@ -789,6 +789,8 @@ export default function Workbench() {
     if (cancelled) say("Generation paused. Completed files are saved and pending rows can resume.");
     else if (failedCount) say(`${successCount} generated; ${failedCount} failed. You can retry failed rows.`);
     else say(`${successCount} personalized documents are ready.`);
+    // Anonymous usage count only: a row-count bucket, never names, values or files.
+    if (successCount) (window as Window & { va?: (event: "event", payload: { name: string; data: Record<string, string> }) => void }).va?.("event", { name: "batch_generated", data: { rows: successCount <= 50 ? "1-50" : successCount <= 200 ? "51-200" : "201-500" } });
   }, [batch, missingForRow, resolveRowAssets, rows, say, templateBlob]);
 
   const requestCancel = useCallback(() => {
@@ -922,7 +924,7 @@ export default function Workbench() {
 
       <div className={`app-content${recentTemplatePage ? " library-mode" : ""}`}>
         <div className="app-heading">
-          <div><span className="eyebrow">YOUR WORKSPACE</span><h1>{recentTemplatePage ? pageTitle : "Create a batch"}</h1><p>{recentTemplatePage ? "Reuse a saved template with a new spreadsheet." : "Follow the steps to prepare, review, and create your documents."}</p></div>
+          <div><span className="eyebrow">Your workspace</span><h1>{recentTemplatePage ? pageTitle : "Create a batch"}</h1><p>{recentTemplatePage ? "Reuse a saved template with a new spreadsheet." : "Follow the steps to prepare, review, and create your documents."}</p></div>
           {!recentTemplatePage && <span className="batch-save-state"><ShieldCheck size={15} /> Local browser workspace</span>}
         </div>
 
@@ -941,7 +943,7 @@ export default function Workbench() {
           {error && <div className="notice error" role="alert"><CircleAlert size={15} /><span>{error}</span><button className="button ghost small" aria-label="Dismiss" onClick={() => setError("")}><X size={14} /></button></div>}
 
           {recentTemplatePage ? <section className="card">
-            <div className="card-head"><div><div className="step-kicker">SAVED ON THIS DEVICE</div><h2>Your template library</h2><p>Reuse a document template with another spreadsheet whenever you need it.</p></div><button className="button secondary small" onClick={() => setRecentTemplatePage(false)}><ArrowLeft size={14} /> Back to batch</button></div>
+            <div className="card-head"><div><div className="step-kicker">Saved on this device</div><h2>Your template library</h2><p>Reuse a document template with another spreadsheet whenever you need it.</p></div><button className="button secondary small" onClick={() => setRecentTemplatePage(false)}><ArrowLeft size={14} /> Back to batch</button></div>
             <div className="card-body">
               {templates.length ? <div className="template-grid">{templates.map((template) => <button key={template.id} className="template-tile" onClick={() => void selectTemplate(template)}>
                 <span className="file-icon"><FileText size={20} /></span><span className="template-tile-name">{template.name}</span><span className="template-tile-meta">{template.fields?.length ?? 0} placed fields · updated {new Date(template.updatedAt).toLocaleDateString()}</span>
@@ -950,7 +952,7 @@ export default function Workbench() {
             </div>
           </section> : <>
             {step === 1 && <section className="card">
-              <div className="card-head"><div><div className="step-kicker">STEP 01 · TEMPLATE</div><h2>Choose your document</h2><p>Upload a page to personalize. Word files are converted to PDF before placement.</p></div><span className="format-badge"><FileText size={13} /> PNG · JPG · PDF · WORD</span></div>
+              <div className="card-head"><div><div className="step-kicker">Step 1 · Template</div><h2>Choose your document</h2><p>Upload a page to personalize. Word files are converted to PDF before placement.</p></div><span className="format-badge"><FileText size={13} /> PNG · JPG · PDF · WORD</span></div>
               <div className="card-body">
                 {templateBlob ? <div className="file-card"><span className="file-icon"><FileCheck2 size={20} /></span><span className="file-meta"><span className="file-name">{templateName}</span><span className="file-sub">{fileSize(templateBlob.size)} · {batch.fields.length} placed fields{batch.templateFormat === "image" ? " · image size at 96 px/in" : ""}</span></span><span className="file-actions"><button className="button secondary small" onClick={() => templateInput.current?.click()} disabled={busy}><RotateCcw size={13} /><span>Replace</span></button><button className="button ghost small" onClick={() => setRecentTemplatePage(true)}>Library</button></span></div> : <div className={`dropzone ${draggingTemplate ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); setDraggingTemplate(true); }} onDragLeave={() => setDraggingTemplate(false)} onDrop={(event) => dropFile(event, "template")}>
                   <div className="drop-icon"><Upload size={21} /></div><div className="drop-title">Drop a document here to begin</div><div className="drop-help">PNG, JPG, PDF, DOC, DOCX · up to 25 MB · kept on this device. Image print size uses a documented 96 px/in policy.</div><button className="button" onClick={() => templateInput.current?.click()} disabled={busy}>{busy ? <LoaderCircle size={14} className="spin" /> : <FolderOpen size={14} />} Choose a template</button><a className="small-link sample-link" href="/sample-attendance-warning.docx" download>Download sample template</a>
@@ -963,7 +965,7 @@ export default function Workbench() {
             </section>}
 
             {step === 2 && <section className="card">
-              <div className="card-head"><div><div className="step-kicker">STEP 02 · DATA</div><h2>Import your spreadsheet</h2><p>Use one header row and one record per row. You can review the imported values before mapping.</p></div><span className="format-badge"><FileSpreadsheet size={13} /> CSV · XLS · XLSX · XLSM</span></div>
+              <div className="card-head"><div><div className="step-kicker">Step 2 · Data</div><h2>Import your spreadsheet</h2><p>Use one header row and one record per row. You can review the imported values before mapping.</p></div><span className="format-badge"><FileSpreadsheet size={13} /> CSV · XLS · XLSX · XLSM</span></div>
               <div className="card-body">
                 {rows.length ? <div className="file-card"><span className="file-icon"><FileSpreadsheet size={20} /></span><span className="file-meta"><span className="file-name">{batch.datasetName}</span><span className="file-sub">{rows.length} records · {batch.headers.length} columns{batch.sheetName ? ` · ${batch.sheetName}` : ""}</span></span><span className="file-actions"><button className="button secondary small" onClick={() => dataInput.current?.click()} disabled={busy}><RotateCcw size={13} /> Replace data</button></span></div> : <div className={`dropzone ${draggingData ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); setDraggingData(true); }} onDragLeave={() => setDraggingData(false)} onDrop={(event) => dropFile(event, "data")}>
                   <div className="drop-icon"><FileSpreadsheet size={21} /></div><div className="drop-title">Drop your CSV or Excel file here</div><div className="drop-help">CSV, XLS, XLSX, XLSM · up to 25 MB and {MAX_BATCH_ROWS} rows · processed in this browser</div><button className="button" onClick={() => dataInput.current?.click()} disabled={busy}>{busy ? <LoaderCircle size={14} className="spin" /> : <FolderOpen size={14} />} Choose spreadsheet</button><a className="small-link sample-link" href="/sample-students.csv" download>Download sample data</a>
@@ -978,7 +980,7 @@ export default function Workbench() {
             </section>}
 
             {step === 3 && <section className="card placement-card">
-              <div className="card-head"><div><div className="step-kicker">STEP 03 · PLACE FIELDS</div><h2>Put each value where it belongs</h2><p>Add a spreadsheet column, then position and style it on the document preview.</p></div><span className="format-badge"><Sparkles size={13} /> {batch.fields.length} fields</span></div>
+              <div className="card-head"><div><div className="step-kicker">Step 3 · Place fields</div><h2>Put each value where it belongs</h2><p>Add a spreadsheet column, then position and style it on the document preview.</p></div><span className="format-badge"><Sparkles size={13} /> {batch.fields.length} fields</span></div>
               <div className="card-body">
                 {!hasTemplate && <div className="notice error"><CircleAlert size={15} /><span>Choose a document template before placing spreadsheet fields.</span></div>}
                 {templateBlob && (batch.templateFormat === "image" || batch.templateFormat === "pdf") && (
@@ -1011,7 +1013,7 @@ export default function Workbench() {
             </section>}
 
             {step === 4 && <section className="card">
-              <div className="card-head"><div><div className="step-kicker">STEP 04 · REVIEW</div><h2>Check the document and records</h2><p>Preview a real record, then correct or exclude rows with missing required information.</p></div><span className="format-badge"><FileCheck2 size={13} /> {validRows.length} ready</span></div>
+              <div className="card-head"><div><div className="step-kicker">Step 4 · Review</div><h2>Check the document and records</h2><p>Preview a real record, then correct or exclude rows with missing required information.</p></div><span className="format-badge"><FileCheck2 size={13} /> {validRows.length} ready</span></div>
               <div className="card-body">
                 <div className="validation-summary"><Stat label="Records" value={counts.total} /><Stat label="Ready" value={counts.valid} color="#287d48" /><Stat label="Need attention" value={invalidRowIds.size} color={invalidRowIds.size ? "#a25243" : undefined} /><Stat label="Excluded" value={counts.excluded} /></div>
                 {hasUnexcludedInvalid && <div className="notice warn"><CircleAlert size={14} /><span>{invalidRowIds.size} included record{invalidRowIds.size === 1 ? " is" : "s are"} missing required values. Correct the cells or exclude those rows to continue.</span></div>}
@@ -1063,7 +1065,7 @@ export default function Workbench() {
                 )}
                 {validRows.length > 0 && <div className="review-layout">
                   <div>
-                    <div className="data-toolbar"><span className="step-kicker">PRINT PREVIEW</span><div className="record-selector"><select aria-label="Select preview record" className="select" value={previewRowId ?? ""} onChange={(event) => { setPreviewRowId(Number(event.target.value)); setPreviewUrl(""); setPreviewError(""); }}><option value="">Choose a record</option>{validRows.slice(0, 1000).map((row) => <option key={row.id} value={row.id}>Row {row.id} — {artifactBase(row, batch).split("_")[0]}</option>)}</select></div></div>
+                    <div className="data-toolbar"><span className="step-kicker">Print preview</span><div className="record-selector"><select aria-label="Select preview record" className="select" value={previewRowId ?? ""} onChange={(event) => { setPreviewRowId(Number(event.target.value)); setPreviewUrl(""); setPreviewError(""); }}><option value="">Choose a record</option>{validRows.slice(0, 1000).map((row) => <option key={row.id} value={row.id}>Row {row.id} — {artifactBase(row, batch).split("_")[0]}</option>)}</select></div></div>
                     <div className="preview-frame">{previewUrl ? <iframe title="Generated personalized document preview" src={previewUrl} /> : <div className="preview-placeholder"><FileText size={30} /><div>{previewError || (previewLoading ? `${engineMessage || "Preparing preview"}${engineProgress ? ` · ${engineProgress}%` : ""}` : "Choose a record and create a preview using the final PDF renderer.")}</div>{previewError && <button className="button secondary small" style={{ marginTop: 13 }} onClick={() => void showPreview()}><RefreshCw size={13} /> Try again</button>}</div>}</div>
                     <div className="button-row" style={{ marginTop: 11 }}><button className="button secondary small" disabled={!previewRowId || previewLoading} onClick={() => void showPreview()}>{previewLoading ? <LoaderCircle size={13} className="spin" /> : <Sparkles size={13} />}{previewLoading ? "Preparing preview" : previewUrl ? "Refresh preview" : "Build preview PDF"}</button><span className="subtle">This uses the same renderer as your batch output.</span></div>
                   </div>
@@ -1133,7 +1135,7 @@ export default function Workbench() {
             </section>}
 
             {step === 5 && <section className="card">
-              <div className="card-head"><div><div className="step-kicker">STEP 05 · GENERATE</div><h2>{allDone ? "Your batch is ready" : generating ? "Creating your documents" : "Generate personalized PDFs"}</h2><p>{allDone ? "Download individual files, a ZIP archive, or one combined print PDF." : "Your reviewed records will become individual PDFs, one document per record."}</p></div><span className="format-badge"><FileCheck2 size={13} /> {counts.valid} eligible</span></div>
+              <div className="card-head"><div><div className="step-kicker">Step 5 · Generate</div><h2>{allDone ? "Your batch is ready" : generating ? "Creating your documents" : "Generate personalized PDFs"}</h2><p>{allDone ? "Download individual files, a ZIP archive, or one combined print PDF." : "Your reviewed records will become individual PDFs, one document per record."}</p></div><span className="format-badge"><FileCheck2 size={13} /> {counts.valid} eligible</span></div>
               <div className="card-body">
                 {cleanupCountdown !== null && (
                   <div className="cleanup-countdown-banner">

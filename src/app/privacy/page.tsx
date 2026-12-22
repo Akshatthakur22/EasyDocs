@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { PrivacyPage } from "@/components/PublicSite";
 
 export const metadata: Metadata = {
-  title: "Privacy & Local-First Architecture — EasyDocs",
+  title: "Privacy",
   description:
-    "How EasyDocs protects your data. All templates, spreadsheets, signatures, and PDFs stay strictly in your browser. 3-minute session cleanup and zero cloud uploads.",
+    "What EasyDocs does with your files: processed and stored only in your browser, removed after seven days or three minutes after download, with anonymous page counts and no cookies.",
   alternates: {
     canonical: "/privacy",
   },

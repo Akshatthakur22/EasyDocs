@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import { resolve } from "node:path";
+import { createGunzip } from "node:zlib";
 
 export const runtime = "nodejs";
 
@@ -16,16 +17,17 @@ export async function GET(_request: Request, context: { params: Promise<{ asset:
   const { asset } = await context.params;
   const entry = ASSETS[asset];
   if (!entry) return new Response("Not found", { status: 404 });
-  const packageRoot = resolve(process.cwd(), "node_modules/@matbee/libreoffice-converter");
-  const isProjectAsset = asset === "NotoSansDevanagari-v2.ttf";
-  const assetPath = isProjectAsset ? resolve(process.cwd(), entry.path) : resolve(packageRoot, entry.path);
+  const assetPath = resolve(process.cwd(), "node_modules/@matbee/libreoffice-converter", entry.path);
   const headers = new Headers({
     "Content-Type": entry.type,
     "Cache-Control": "public, max-age=31536000, immutable",
     "X-Content-Type-Options": "nosniff",
   });
-  if (entry.gzip) headers.set("Content-Encoding", "gzip");
+  // Vercel passes Content-Encoding through; `next start` drops it, so self-hosted servers send decompressed bytes.
+  const passGzip = entry.gzip && Boolean(process.env.VERCEL);
+  if (passGzip) headers.set("Content-Encoding", "gzip");
 
-  const stream = createReadStream(assetPath);
+  const file = createReadStream(assetPath);
+  const stream = entry.gzip && !passGzip ? file.pipe(createGunzip()) : file;
   return new Response(Readable.toWeb(stream) as ReadableStream, { headers });
 }

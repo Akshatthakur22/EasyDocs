@@ -73,8 +73,3 @@ The strongest reuse candidates are the browser-side batch/session pipeline, CSV 
 ## Conclusion
 
 MailMyCertificate provides a proven certificate workflow and useful browser-side infrastructure. It does not already implement EasyDocs's generic template-to-document workflow. The low-risk reuse boundary is the data/session/batch/export infrastructure plus the image-PDF adapter. Generic placeholders, XLSX, PDF/DOCX templates, combined print output, broader validation, and multilingual fidelity remain new work.
-
-## Follow-on implementation documents
-
-- [EasyDocs technical specification](EASYDOCS_TECHNICAL_SPEC.md)
-- [Phased coding prompt](EASYDOCS_PHASED_CODING_PROMPT.md)
