@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import PizZip from "pizzip";
 import { PDFDocument } from "pdf-lib";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { getFieldPdfPosition, imagePixelDimensionsToPdfPoints, inspectTemplate, renderDocxTemplate, renderPositionedTemplate } from "@/lib/template";
+import { getFieldPdfPosition, imagePixelDimensionsToPdfPoints, inspectTemplate, renderDocxTemplate, renderPositionedTemplate, wrapLines } from "@/lib/template";
 import type { PositionedField } from "@/lib/types";
 
 const fixturePath = new URL("./fixtures/sample-attendance-warning.docx", import.meta.url);
@@ -89,14 +89,37 @@ describe("printable PDF rendering", () => {
     expect(getFieldPdfPosition({ ...field, align: "right" }, 600, 800, 120, 10)).toEqual({ x: 180, baselineFromTop: 210 });
   });
 
-  it("reports unsupported scripts, multiline content, and page overflow clearly", async () => {
+  it("reports non-browser script rendering and page overflow clearly", async () => {
     const source = await PDFDocument.create();
     source.addPage([300, 300]);
     const template = new Blob([new Uint8Array(await source.save()).buffer as ArrayBuffer], { type: "application/pdf" });
     const field: PositionedField = { id: "name", column: "Student name", page: 0, x: 0.2, y: 0.2, size: 0.05, color: "#202622", align: "left" };
-    await expect(renderPositionedTemplate(template, "pdf", [field], { name: "नाम" })).rejects.toThrow("Hindi and other scripts need font support");
-    await expect(renderPositionedTemplate(template, "pdf", [field], { name: "Line one\nLine two" })).rejects.toThrow("currently places one line per field");
+    await expect(renderPositionedTemplate(template, "pdf", [field], { name: "नाम" })).rejects.toThrow("rendered in the browser only");
     await expect(renderPositionedTemplate(template, "pdf", [{ ...field, x: 0.95 },], { name: "A very long student name" })).rejects.toThrow("extends beyond the page");
+    await expect(renderPositionedTemplate(template, "pdf", [{ ...field, y: 0.9 }], { name: "One\nTwo\nThree" })).rejects.toThrow("extends beyond the page");
+  });
+
+  it("draws line breaks and wrapped text as separate lines", async () => {
+    const source = await PDFDocument.create();
+    source.addPage([400, 400]);
+    const template = new Blob([new Uint8Array(await source.save()).buffer as ArrayBuffer], { type: "application/pdf" });
+    const field: PositionedField = { id: "body", column: "Body", page: 0, x: 0.1, y: 0.1, size: 0.03, color: "#202622", align: "left", maxWidth: 0.3 };
+    const output = await renderPositionedTemplate(template, "pdf", [field], { body: "Awarded for outstanding work\nTerm 2" });
+    const parsed = await pdfjs.getDocument({ data: new Uint8Array(await output.arrayBuffer()), verbosity: 0 }).promise;
+    const items = (await (await parsed.getPage(1)).getTextContent()).items.filter((item) => "str" in item && item.str.trim());
+    const lines = items.map((item) => ("str" in item ? item.str : ""));
+    expect(lines).toEqual(["Awarded for", "outstanding work", "Term 2"]);
+    const ys = items.map((item) => ("transform" in item ? item.transform[5] : 0));
+    expect(ys[0] - ys[1]).toBeCloseTo(12 * 1.2, 1);
+    await parsed.destroy();
+  });
+
+  it("wraps words greedily and keeps explicit line breaks", () => {
+    const measure = (text: string) => text.length;
+    expect(wrapLines("one two three", measure)).toEqual(["one two three"]);
+    expect(wrapLines("one two three", measure, 7)).toEqual(["one two", "three"]);
+    expect(wrapLines("a\r\nb", measure, 7)).toEqual(["a", "b"]);
+    expect(wrapLines("supercalifragilistic word", measure, 5)).toEqual(["supercalifragilistic", "word"]);
   });
 
   it("repeats fields on all pages when pageScope is 'all'", async () => {

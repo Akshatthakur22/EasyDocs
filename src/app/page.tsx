@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/components/PublicSite";
+import { faqJsonLd, HOME_FAQS, SITE_URL } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "EasyDocs — Free Local Bulk PDF & Document Generator",
-  description:
-    "Generate hundreds of personalized PDFs from an existing document and spreadsheet. Free, local-first in your browser, no account needed.",
   alternates: {
     canonical: "/",
   },
 };
 
 export default function Home() {
-  return <LandingPage />;
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(HOME_FAQS, `${SITE_URL}/#faq`)) }} />
+      <LandingPage />
+    </>
+  );
 }

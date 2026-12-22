@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ContactPage } from "@/components/PublicSite";
 
 export const metadata: Metadata = {
-  title: "Contact & Community Help — EasyDocs",
+  title: "Contact",
   description:
-    "Get assistance with EasyDocs, view documentation, report issues on GitHub, or get in touch with creator Akshat Thakur.",
+    "Report a bug, ask for a feature or contact the maintainer of EasyDocs.",
   alternates: {
     canonical: "/contact",
   },

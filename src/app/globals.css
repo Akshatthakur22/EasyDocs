@@ -969,7 +969,7 @@ a { color: inherit; }
 /* Competitor Comparison Table */
 .comparison-section { padding-top: 60px; padding-bottom: 60px; }
 .comparison-table-wrap { overflow-x: auto; margin-top: 32px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,0.03); }
-.comparison-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.comparison-table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; font-size: 13px; }
 .comparison-table th, .comparison-table td { padding: 16px 20px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .comparison-table th { background: #fafaf8; font-size: 12px; font-weight: 650; color: var(--ink); }
 .comparison-table th .comp-sub { display: block; font-size: 11px; font-weight: 450; color: var(--muted); margin-top: 2px; }
@@ -1568,3 +1568,46 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Polish layer (Dec 2026): sentence-case labels, calmer weights, one accent. Overrides earlier rules above. */
+.eyebrow, .hero-kicker, .step-kicker, .section-label, .stat-label, .usecase-badge, .prefooter-eyebrow,
+.footer-nav-columns h2, .inspector-group label, .record-label, .privacy-band .eyebrow, .how-count,
+.data-table th, .batch-table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.eyebrow, .step-kicker, .section-label { font-size: 13px; color: var(--muted); }
+.hero-kicker { font-size: 14px; margin-bottom: 16px; }
+.privacy-band .eyebrow { color: #a1a1a6; font-size: 13px; }
+.footer-nav-columns h2 { font-size: 13px; color: var(--ink); }
+
+.apple-hero { padding-bottom: clamp(32px, 4vw, 48px); }
+.hero-headline { font-weight: 600; font-size: clamp(40px, 5.2vw, 68px); letter-spacing: -0.035em; max-width: 920px; }
+.hero-trust-bar svg { color: var(--muted); }
+.showcase-section { padding-top: 0; }
+
+/* Signature detail: the dashed field box with corner handles from the studio */
+.field-mark { position: relative; display: inline-block; padding: 0 0.12em; color: var(--blue); outline: 1.5px dashed rgba(0, 113, 227, 0.55); outline-offset: 2px; border-radius: 2px; }
+.field-mark::before, .field-mark::after { content: ""; position: absolute; width: 8px; height: 8px; background: #fff; border: 1.5px solid var(--blue); border-radius: 2px; }
+.field-mark::before { top: -7px; left: -7px; }
+.field-mark::after { bottom: -7px; right: -7px; }
+
+.studio-window-badge { color: var(--muted); background: transparent; border: 0; font-weight: 500; }
+
+.comp-highlight { background: var(--blue-soft); border-left: 1px solid rgba(0, 113, 227, 0.18); border-right: 1px solid rgba(0, 113, 227, 0.18); }
+.comparison-table th.comp-highlight { background: #e8f1fc; }
+.comparison-table tbody th { background: transparent; font-size: 13px; font-weight: 500; color: var(--ink); }
+.comparison-note { margin: 16px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.guide-page { padding-bottom: 64px; }
+.guide-page .story-hero h1 { grid-column: 1 / -1; max-width: 860px; }
+.guide-page .story-hero > p { grid-column: 1 / -1; max-width: 720px; }
+.guide-page .story-actions { grid-column: 1 / -1; }
+.guide-notes, .guide-page .faq-section, .guide-related { margin-top: 48px; }
+.guide-notes h2, .guide-page .faq-section h2, .guide-related h2 { margin: 0 0 16px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.guide-notes ul { margin: 0; padding-left: 20px; color: #3a3a3c; font-size: 15px; line-height: 1.7; }
+.guide-page .faq-section { padding: 0; }
+.guide-related { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }

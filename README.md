@@ -25,13 +25,13 @@ Word-to-PDF and legacy XLS-to-XLSX conversion use the LibreOffice WebAssembly ru
 
 ### Fidelity notes
 
-Fields are positioned relative to each page, so they stay aligned when the preview scales. Image dimensions use an explicit 96 pixels-per-inch policy when creating PDF pages. Word documents are flattened to PDF backgrounds before field design; their text does not reflow around added values. LibreOffice may change pagination, fonts, or layout during this conversion. Text overlays use built-in PDF fonts with Latin character support; Hindi and other non-Latin scripts are currently rejected with an error. Text is one line per placed field, and generation reports when a value would cross the page edge. Review the generated preview and print a sample before relying on a template.
+Fields are positioned relative to each page, so they stay aligned when the preview scales. Image dimensions use an explicit 96 pixels-per-inch policy when creating PDF pages. Word documents are flattened to PDF backgrounds before field design; their text does not reflow around added values. LibreOffice may change pagination, fonts, or layout during this conversion. Latin text is drawn with built-in PDF fonts and stays selectable. Hindi and other non-Latin scripts are shaped by the browser (Noto Sans Devanagari is bundled; other scripts use system fonts) and embedded as a 288 dpi image, so that text is not selectable. Line breaks in a cell start a new line, and an optional wrap width on a field wraps long values. Generation reports when a value would cross the page edge. Review the generated preview and print a sample before relying on a template.
 
 ## Local data and privacy
 
 EasyDocs does not require an account or product backend. Templates, normalized rows, mappings, batch state, and outputs are stored in IndexedDB in this browser. Batches and templates older than seven days are removed when the app opens. Use **Delete all local data** to clear everything immediately. Browser storage quotas vary by browser and device; keep batches modest and download results before clearing site data.
 
-The converter runtime is served by this application from its installed package. The application does not send files to analytics, Google Sheets, Gmail, or a document-conversion service. Network requests are limited to loading the app and its same-origin static/runtime assets.
+The converter runtime is served by this application from its installed package. The application does not send files to Google Sheets, Gmail, or a document-conversion service. When deployed on Vercel, the pages load Vercel Web Analytics (cookieless, aggregate page views, plus one `batch_generated` event with a row-count range). No file names, values or documents are included. Enable Web Analytics in the Vercel project to collect it; custom events need a paid plan. Other hosts load no analytics.
 
 ## Checks
 
@@ -42,12 +42,16 @@ npm test
 npm run build
 ```
 
-The existing unit tests include legacy DOCX placeholder utilities and import helpers. The visual document designer and final PDF placement still need a manual browser check with your own template and spreadsheet; confirm page alignment and text appearance before using PDFs in production.
+The unit tests cover import helpers, template rendering (line breaks, wrapping, overflow) and cleanup. The visual document designer and final PDF placement still need a manual browser check with your own template and spreadsheet; confirm page alignment and text appearance before using PDFs in production.
 
 ## Hosting
 
-Run the production build with `npm run build` and `npm start` on a Node.js host that supports Next.js route handlers, custom response headers, streaming, and large same-origin responses. COOP and COEP headers must reach the browser unchanged. The `/office-runtime/*` handler streams compressed WASM files from the installed converter package. Verify hosting response-size and function-duration limits before deploying; serverless platforms may impose limits on the runtime asset route.
+Run the production build with `npm run build` and `npm start` on a Node.js host that supports Next.js route handlers, custom response headers, streaming, and large same-origin responses. COOP and COEP headers must reach the browser unchanged. The `/office-runtime/*` handler streams the WASM files from the installed converter package: pre-compressed with `Content-Encoding: gzip` on Vercel, decompressed on the fly elsewhere (`next start` drops that header from route handlers). A Content-Security-Policy is set in `next.config.ts`; the LibreOffice runtime needs `'unsafe-eval'` and `'wasm-unsafe-eval'`. Verify hosting response-size and function-duration limits before deploying; serverless platforms may impose limits on the runtime asset route.
 
 ## Reference and product boundary
 
 MailMyCertificate at `/Users/akshatthakur22/Desktop/open source/MailMyCertficate` was audited as the reference project. Its certificate generator is not used as a generic document engine, and this EasyDocs implementation does not modify that repository.
+
+## License
+
+EasyDocs is MIT licensed (see `LICENSE`). Word and XLS conversion uses [`@matbee/libreoffice-converter`](https://www.npmjs.com/package/@matbee/libreoffice-converter) and LibreOffice, which are distributed under the MPL-2.0; their source is available from the package and from [LibreOffice](https://www.libreoffice.org/about-us/source-code/). Noto Sans Devanagari is under the SIL Open Font License.

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Workbench from "@/components/Workbench";
 
 export const metadata: Metadata = {
-  title: "Document Studio — Free Bulk PDF & Document Generator",
+  title: "Studio",
   description:
-    "Open the EasyDocs Document Studio: upload your PDF or Word template, connect an Excel spreadsheet, visually place dynamic text and signatures, and export personalized PDF batches 100% locally.",
+    "Upload your certificate or form design and an Excel or CSV list, place the columns on the page and download one PDF per row. Free, no account, nothing uploaded.",
   alternates: {
     canonical: "/app",
   },

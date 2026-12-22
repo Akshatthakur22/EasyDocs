@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Image as ImageIcon, Maximize2, Minimize2, Redo2, Undo2, Upload } from "lucide-react";
 import type { DocumentAsset, FieldType, ImageFit, ImageSourceMode, PageScope, PositionedField, TemplateFormat } from "@/lib/types";
+import { cssFontFamily, LINE_HEIGHT } from "@/lib/template";
 
 interface Props {
   template: Blob;
@@ -723,7 +724,7 @@ export default function TemplateDesigner({
                 );
               }
 
-              const cssFamily = field.fontFamily === "TimesRoman" ? "Times New Roman, Times, serif" : field.fontFamily === "Courier" ? "Courier, Courier New, monospace" : "Helvetica, Arial, sans-serif";
+              const cssFamily = cssFontFamily(field.fontFamily);
               const text = sample[field.id] || field.column;
               return <button
                 key={field.id}
@@ -734,7 +735,7 @@ export default function TemplateDesigner({
                 onPointerMove={dragTo}
                 onPointerUp={finishDrag}
                 onPointerCancel={finishDrag}
-                style={{ position: "absolute", left: `${position.x * 100}%`, top: `${position.y * 100}%`, transform: field.align === "center" ? "translateX(-50%)" : field.align === "right" ? "translateX(-100%)" : "none", padding: 0, lineHeight: 1, whiteSpace: "pre", textAlign: field.align, color: field.color, fontSize: `${Math.max(4, field.size * canvasWidth)}px`, fontFamily: cssFamily, fontWeight: field.bold ? 700 : 400, fontStyle: field.italic ? "italic" : "normal", textDecoration: field.underline ? "underline" : "none", background: "transparent", border: 0, borderRadius: 0, cursor: "move", outline: isSelected ? "1.5px solid #0071e3" : (showGuides ? "1px dashed rgba(0, 113, 227, 0.45)" : "none"), outlineOffset: 2, userSelect: "none" }}
+                style={{ position: "absolute", left: `${position.x * 100}%`, top: `${position.y * 100}%`, transform: field.align === "center" ? "translateX(-50%)" : field.align === "right" ? "translateX(-100%)" : "none", padding: 0, lineHeight: LINE_HEIGHT, marginTop: `${(1 - LINE_HEIGHT) / 2}em`, whiteSpace: field.maxWidth ? "pre-wrap" : "pre", width: field.maxWidth ? `${field.maxWidth * 100}%` : undefined, textAlign: field.align, color: field.color, fontSize: `${Math.max(4, field.size * canvasWidth)}px`, fontFamily: cssFamily, fontWeight: field.bold ? 700 : 400, fontStyle: field.italic ? "italic" : "normal", textDecoration: field.underline ? "underline" : "none", background: "transparent", border: 0, borderRadius: 0, cursor: "move", outline: isSelected ? "1.5px solid #0071e3" : (showGuides ? "1px dashed rgba(0, 113, 227, 0.45)" : "none"), outlineOffset: 2, userSelect: "none" }}
               >{text}</button>;
             })}
           </div>
@@ -981,6 +982,8 @@ export default function TemplateDesigner({
                 </div>
                 <label>Color<input aria-label="Text color" type="color" value={activeField.color} onChange={(event) => onUpdate(activeField.id, { color: event.target.value })} style={{ ...inputStyle, height: 38, padding: 3 }} /></label>
                 <label>Alignment<select value={activeField.align} onChange={(event) => onUpdate(activeField.id, { align: event.target.value as PositionedField["align"] })} style={inputStyle}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+                <label>Wrap width ({units})<input type="number" min="0" max={pageSize.width} step="1" value={round((activeField.maxWidth ?? 0) * pageSize.width)} onChange={(event) => { const n = Number(event.target.value); if (Number.isFinite(n)) onUpdate(activeField.id, { maxWidth: n > 0 ? clamp(n / pageSize.width, 0.02, 1) : undefined }); }} style={inputStyle} /></label>
+                <span style={{ display: "block", marginTop: -6, fontSize: 10, color: "#8e8e93", lineHeight: 1.4 }}>0 keeps each value on its own lines as written. Set a width to wrap long text.</span>
               </>
             )}
 

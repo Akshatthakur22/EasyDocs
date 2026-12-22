@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { AboutPage } from "@/components/PublicSite";
 
 export const metadata: Metadata = {
-  title: "About EasyDocs & Creator Akshat Thakur",
+  title: "About",
   description:
-    "Learn about EasyDocs: a free, privacy-first bulk document generator engineered by Akshat Thakur. Local browser processing, zero server storage.",
+    "Why EasyDocs exists and how it builds PDFs from your design and spreadsheet in the browser, without a server. Open source by Akshat Thakur.",
   alternates: {
     canonical: "/about",
   },

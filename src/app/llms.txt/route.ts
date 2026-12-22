@@ -1,45 +1,43 @@
-export async function GET() {
+import { GUIDES, HOME_FAQS, REPO_URL, SITE_URL } from "@/lib/content";
+
+export const dynamic = "force-static";
+
+export function GET() {
   const content = `# EasyDocs
 
-> Free, local-first bulk document and PDF generator from spreadsheets and templates.
+> Free, open-source browser tool that puts spreadsheet values onto an existing document design and produces one PDF per row. Nothing is uploaded.
 
-EasyDocs (https://easydocs.akshatt.in) is an open-source web application engineered by software developer Akshat Thakur (https://akshatt.in). It allows educators, HR managers, event coordinators, and small businesses to generate hundreds of personalized PDF documents—such as certificates, offer letters, event passes, and invoices—directly in the browser without uploading confidential data to cloud servers.
+EasyDocs (${SITE_URL}) is built by Akshat Thakur (https://akshatt.in) and licensed under MIT (${REPO_URL}). It suits certificates, admit cards, ID cards, event passes and form-style pages where the layout is fixed.
 
-## Core Architecture & Privacy Model
-- **100% In-Browser Execution**: All document rendering, text placement, and PDF generation occur client-side on the user's CPU using Web Workers, Dexie (IndexedDB), and pdf-lib.
-- **Zero Cloud Storage**: Spreadsheets, recipient details, and template files are never uploaded to remote databases or external APIs.
-- **Inactivity Protection**: Sessions automatically monitor inactivity; after 3 minutes without user activity, a warning banner appears and local cache can be cleaned up to protect shared computers.
+## How it works
+- Template: PDF (including scanned), PNG, JPG, DOC or DOCX. Word files are converted to PDF in the browser with a LibreOffice WebAssembly runtime served from the EasyDocs domain. The page becomes a fixed background; existing text does not reflow.
+- Data: CSV, XLSX, XLSM or XLS, up to 25 MB and 500 rows per batch. Text and leading zeros are kept as written.
+- Fields: drag columns onto the page; set font (Helvetica, Times, Courier), size, colour, alignment, page scope (current, all or selected pages) and an optional wrap width. Line breaks in a cell become separate lines.
+- Images: one shared signature or stamp, or a photo per row matched by file name to a column or the row number.
+- Scripts: Latin text is real PDF text. Hindi and other scripts are shaped by the browser (Noto Sans Devanagari for Devanagari) and placed as 288 dpi images.
+- Output: single PDFs, a ZIP named by any column, or one merged PDF in row order.
 
-## Key Capabilities
-- **Template Compatibility**: PDF (.pdf), Word (.docx, .doc), and high-resolution images (.png, .jpg). Word files are converted client-side via a WebAssembly engine.
-- **Data Import**: CSV (.csv), Excel (.xlsx, .xls, .xlsm). Every column automatically maps to a dynamic text or image field.
-- **Visual Page Designer**: Visual drag-and-drop placement with real-time coordinate snapping, font selection, alignment, and multi-page repetition.
-- **Dynamic Assets**: Support for signatures, stamps, seals, and photographs with 8-handle interactive resizing and preset dimensions.
-- **Export Formats**:
-  1. Merged Print PDF: All recipient records sequenced into a single multi-page file ready for double-sided office printers.
-  2. ZIP Archive: Individual PDF files named cleanly by recipient column (e.g., "Certificate - Jane Doe.pdf").
-  3. Individual PDF files.
+## Privacy
+- Templates, rows and generated PDFs are processed and stored in the browser (IndexedDB). No account, no document upload.
+- Data is kept for up to seven days, and a batch is cleared three minutes after its results are downloaded unless the user cancels.
+- The site counts anonymous page views with Vercel Web Analytics (cookieless, no file contents).
 
-## Technical Details
-- **Framework**: Next.js 16 (App Router), TypeScript, React 19.
-- **Styling**: Vanilla CSS with modern Apple-grade typography, dark obsidian contrast islands, and responsive design.
-- **PDF Engine**: Client-side pdf-lib vector synthesis.
-- **Storage**: IndexedDB via Dexie for temporary session persistence.
-- **License**: MIT / Open Source.
+## Limits
+- 500 rows per batch; no email delivery; no verification links or QR codes; no text reflow inside Word templates.
 
-## Author & Project Links
-- **Creator**: Akshat Thakur (Software Developer)
-- **Portfolio**: https://akshatt.in
-- **GitHub**: https://github.com/Akshatthakur22/EasyDocs
-- **LinkedIn**: https://www.linkedin.com/in/akshatthakur22/
-- **Official Website**: https://easydocs.akshatt.in
-- **Studio Application**: https://easydocs.akshatt.in/app
-- **Privacy Architecture**: https://easydocs.akshatt.in/privacy
-- **About the Project**: https://easydocs.akshatt.in/about
+## Guides
+${GUIDES.map((guide) => `- [${guide.title}](${SITE_URL}/guides/${guide.slug}): ${guide.description}`).join("\n")}
+
+## FAQ
+${HOME_FAQS.map((faq) => `### ${faq.question}\n${faq.answer}`).join("\n\n")}
+
+## Links
+- Studio: ${SITE_URL}/app
+- Privacy: ${SITE_URL}/privacy
+- Source: ${REPO_URL}
 `;
 
   return new Response(content, {
-    status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
